@@ -17,6 +17,9 @@ version() { sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' "$1"; }
 # so an upstream 0.5.48.x point release would go unreported. Upstream has
 # never shipped a fourth version component.
 base()    { sed -E 's/(~debian|\+local[0-9]+|\+diamon[0-9]+)$//' <<<"$1"; }
+# The vendored juno-grub header names its upstream version; a Debian revision
+# ("0.1.30-1") must come through whole, not stop at the first '-'.
+header_version() { sed -n 's/^# Vendored from upstream juno-grub \([^ ),]*\).*/\1/p' "$1"; }
 
 # tuxedo-drivers tags pre-releases inline ("_rc") instead of using GitHub's
 # pre-release flag, and a plain dpkg compare would call "4.23.0_rc" newer
@@ -50,6 +53,8 @@ selftest() {
 4.6.2-1          4.6.2-1          no
 4.6.2            4.6.2-1          no
 4.6.3-1          4.6.2-1          yes
+0.1.30-1         0.1.30-1         no
+0.1.30-1         0.1.30           yes
 CASES
     # The fifth case is the one that matters: a raw dpkg comparison calls
     # 0.5.48~debian older than 0.5.48+local1 for the right reason and newer
@@ -57,7 +62,24 @@ CASES
     # a version compare. The seventh and eighth prove base() strips +diamonN
     # the same way it strips +localN. Then the juno-grub watch pair, plain
     # versions with no suffix to strip, and the clevo-keyboard watch rows,
-    # including 4.6.2 sorting below 4.6.2-1 the dpkg way.
+    # including 4.6.2 sorting below 4.6.2-1 the dpkg way. The last two rows
+    # pin the Debian-revision compare the juno-grub watch now reads.
+
+    # vendored header parse: the juno-grub header may carry a Debian
+    # revision, and the parse must keep it whole.
+    while read -r raw want; do
+        got=$(printf '# Vendored from upstream juno-grub %s (gitlab.com/junocomp/juno-grub),\n' "$raw" |
+            header_version /dev/stdin)
+        if [ "$got" = "$want" ]; then
+            printf 'ok    header %-16s -> %s\n' "$raw" "$got"
+        else
+            printf 'FAIL  header %-16s -> %s, expected %s\n' "$raw" "$got" "$want"
+            fail=1
+        fi
+    done <<'CASES'
+0.1.30-1         0.1.30-1
+0.1.28           0.1.28
+CASES
 
     # tux tag filter: an _rc pre-release and a bare vX.Y.Z tag are what the
     # real remote actually returns; the _rc must not win the max.
@@ -117,7 +139,7 @@ fi
 
 # juno-grub-cmdline is vendored from the separate juno-grub repo; the header
 # of the vendored copy names the version it was synced from.
-grub_mine=$(sed -n 's/^# Vendored from upstream juno-grub \([0-9.]*\).*/\1/p' juno-grub-cmdline)
+grub_mine=$(header_version juno-grub-cmdline)
 grub_up=$(curl -fsSL "$GRUB_UPSTREAM" | version /dev/stdin)
 [ -n "$grub_up" ] && [ -n "$grub_mine" ] ||
     { echo "could not read a juno-grub version" >&2; exit 1; }
