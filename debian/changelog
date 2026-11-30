@@ -1,3 +1,15 @@
+juno-drivers (0.5.48.2+diamon21) unstable; urgency=low
+
+  * clevo-keyboard-dkms payload rebased onto tuxedo-drivers v4.25.2
+    (4.25.2+diamon1, sha 02be759): fork patch set carried unchanged;
+    upstream delta to built files: clevo_leds.h sets mc_subled
+    max_intensity on Linux >= 7.2 (else the LED core caps the keyboard
+    RGB intensity at max brightness), uniwill_keyboard.h resume path
+    re-enables manual fan mode. FlexiCharger re-verified (make test +
+    container test). Closes #9.
+
+ -- Marco Barbone <mbarbone@flatironinstitute.org>  Mon, 30 Nov 2026 14:47:35 -0500
+
 juno-drivers (0.5.48.2+diamon20) unstable; urgency=low
 
   * juno-grub-cmdline header now names the full upstream version
