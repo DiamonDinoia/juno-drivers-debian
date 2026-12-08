@@ -1,3 +1,13 @@
+juno-drivers (0.5.48.2+diamon22) unstable; urgency=low
+
+  * gstreamer1.0-plugins-bad moves from Depends to Recommends. Debian sid
+    cannot install it while libonnxruntime1.23 waits for its rebuild against
+    abseil 20260817, and that kept juno-drivers-diamon and every package that
+    depends on it from installing. The drivers do not use the plugins; a
+    default install still pulls them once sid recovers.
+
+ -- Marco Barbone <mbarbone@flatironinstitute.org>  Tue, 08 Dec 2026 14:40:14 -0500
+
 juno-drivers (0.5.48.2+diamon21) unstable; urgency=low
 
   * clevo-keyboard-dkms payload rebased onto tuxedo-drivers v4.25.2

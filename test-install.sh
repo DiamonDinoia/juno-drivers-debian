@@ -198,7 +198,30 @@ fi
 # Local paths, not the repository's packages of the same name: the bytes under
 # test are the ones built above.
 echo "upgrade leg: install the previous release ($OLDVER) first"
-apt-get install -y --no-install-recommends /build/old/*.deb </dev/null
+# $OLDVER still Depends on gstreamer1.0-plugins-bad, which sid could not
+# install on 2026-12-08 (libonnxruntime1.23 waits on its abseil rebuild). Only
+# then does an empty stand-in satisfy the baseline; the upgrade below removes
+# it in the same transaction, so the bytes under test resolve against Debian
+# alone and fail if they Depend on the plugins again.
+standin=
+if ! apt-get install -s --no-install-recommends gstreamer1.0-plugins-bad >/dev/null 2>&1; then
+  # Debian's own version: plugins-good Breaks plugins-bad below 1.15.1.
+  v=$(apt-cache show --no-all-versions gstreamer1.0-plugins-bad | sed -n 's/^Version: //p')
+  mkdir -p /tmp/standin/DEBIAN
+  printf 'Package: gstreamer1.0-plugins-bad\nVersion: %s+standin\nArchitecture: all\nMaintainer: test <test@invalid>\nDescription: empty stand-in for the upgrade-leg baseline\n' "$v" \
+    > /tmp/standin/DEBIAN/control
+  dpkg-deb -b /tmp/standin /tmp/standin.deb >/dev/null
+  standin=/tmp/standin.deb
+  echo "setup: sid cannot install gstreamer1.0-plugins-bad; the $OLDVER baseline gets an empty stand-in"
+fi
+apt-get install -y --no-install-recommends /build/old/*.deb $standin </dev/null
+# Positive control: removing the stand-in must take its dependant with it, or
+# the removal in the upgrade below proves nothing about the new Depends.
+if [ -n "$standin" ]; then
+  apt-get remove -s gstreamer1.0-plugins-bad | grep -q '^Remv juno-drivers-diamon ' ||
+    { echo "FAIL  positive control: removing the stand-in keeps juno-drivers-diamon"; exit 1; }
+  echo "ok    removing the stand-in removes its $OLDVER dependant"
+fi
 # Positive control: diamon7 ships the flexicharger restore trio, so all three
 # paths must land on disk dpkg-owned, or the absence asserts below prove
 # nothing about the upgrade.
@@ -214,7 +237,8 @@ echo "ok    flexicharger trio on disk at $OLDVER (upgrade-leg baseline)"
 echo "upgrade to $VERSION over the $OLDVER install"
 # juno-drivers-diamon now Depends on juno-kde-fancontrol and ec-sys-dkms too
 # (the 4-way cycle): both are local-only debs, so they ride along here.
-apt-get install -y --no-install-recommends /build/*.deb /build/cycle/*.deb </dev/null
+apt-get install -y --no-install-recommends /build/*.deb /build/cycle/*.deb \
+    ${standin:+gstreamer1.0-plugins-bad-} </dev/null
 
 grep -q 'udevadm control --reload' /var/lib/dpkg/info/clevo-keyboard-dkms.postinst || {
   echo "FAIL  generated clevo-keyboard-dkms postinst does not reload udev rules"
