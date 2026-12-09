@@ -92,7 +92,7 @@ fetch_latest() {
 fetch_latest DiamonDinoia/juno-kde-fancontrol juno-kde-fancontrol
 fetch_latest DiamonDinoia/ec-sys-dkms ec-sys-dkms
 
-"$engine" run --rm -i -v "$build:/build:ro" -e "VERSION=$version" \
+"$engine" run --rm -i -e DEBIAN_FRONTEND=noninteractive -v "$build:/build:ro" -e "VERSION=$version" \
     -e "OLDVER=$oldver" \
     -e "JUNO_KEY_SHA=$juno_key_sha" -e "DEBS=${debs[*]}" -e "PAYLOAD=$payload" \
     debian:sid bash -eo pipefail <<'SCRIPT'
