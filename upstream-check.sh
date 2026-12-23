@@ -27,6 +27,27 @@ header_version() { sed -n 's/^# Vendored from upstream juno-grub \([^ ),]*\).*/\
 # filter runs offline in the selftest and live against the real remote.
 tux_filter() { sed -n 's#.*refs/tags/v##p' | grep -E '^[0-9]+(\.[0-9]+)*$'; }
 
+# One open issue per component. The title carries the version, so an exact
+# title in any state means that version was already reported.
+report() { # component version body
+    local title="upstream $1 $2" issues action
+    issues=$(gh issue list --state all --limit 1000 --json number,state,title \
+        --jq '.[] | "\(.number)\t\(.state)\t\(.title)"')
+    action=$(awk -F'\t' -v title="$title" -v prefix="upstream $1 " '
+        $3 == title { seen = 1 }
+        $2 == "OPEN" && index($3, prefix) == 1 && !old { old = $1 }
+        END { print seen ? "seen" : old ? old : "create" }' <<<"$issues")
+    case $action in
+    seen) echo "already reported, nothing to send" ;;
+    create) gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$3" ;;
+    *)
+        # Only the comment sends mail. It goes first, so a failed run cannot lose it.
+        gh issue comment "$action" --body "Upstream moved on to $2."
+        gh issue edit "$action" --title "$title" --body "$3"
+        ;;
+    esac
+}
+
 selftest() {
     local fail=0
     # upstream, fork, expected verdict
@@ -121,10 +142,62 @@ CASES
 f0691d7          f0691d7          no
 4e2c1a9          f0691d7          yes
 CASES
+
+    # report(): the stub lists one canned issue ("-" for none) and prints the
+    # other calls. Columns: reported component and version, the issue's number,
+    # state, component and version, then the expected calls.
+    local GITHUB_REPOSITORY_OWNER=owner canned comment_rc=0 rc
+    gh() {
+        case $2 in
+        list) printf '%s' "$canned" ;;
+        create) echo create ;;
+        *) echo "$2:$3"; [ "$2" != comment ] || return "$comment_rc" ;;
+        esac
+    }
+    while read -r comp ver num state icomp iver want; do
+        canned=
+        [ "$num" = - ] || canned="$num"$'\t'"$state"$'\t'"upstream $icomp $iver"
+        got=$(report "$comp" "$ver" body)
+        got=${got/already reported, nothing to send/none}
+        got=${got//$'\n'/,}
+        if [ "$got" = "$want" ]; then
+            printf 'ok    report %-15s %-7s vs %-6s %-15s %-7s -> %s\n' "$comp" "$ver" "$state" "$icomp" "$iver" "$got"
+        else
+            printf 'FAIL  report %-15s %-7s vs %-6s %-15s %-7s -> %s, expected %s\n' "$comp" "$ver" "$state" "$icomp" "$iver" "$got" "$want"
+            fail=1
+        fi
+    done <<'CASES'
+tuxedo-drivers  4.26.1 -  -      -              -      create
+tuxedo-drivers  4.26.1 11 OPEN   tuxedo-drivers 4.26.1 none
+tuxedo-drivers  4.26.1 11 CLOSED tuxedo-drivers 4.26.1 none
+tuxedo-drivers  4.26.1 10 OPEN   tuxedo-drivers 4.26.0 comment:10,edit:10
+tuxedo-drivers  4.26.1 10 CLOSED tuxedo-drivers 4.26.0 create
+juno-grub       0.1.31 7  OPEN   juno-drivers   0.5.49 create
+clevo-keyboard  5.1    8  OPEN   clevofan       abc    create
+juno            1.0    9  OPEN   juno-grub      0.1.30 create
+CASES
+
+    # A failed comment must stop report before the edit. The subshell sets -e
+    # itself and is not part of an "if" or "||", which would ignore -e.
+    comment_rc=1
+    canned=$'10\tOPEN\tupstream tuxedo-drivers 4.26.0'
+    set +e
+    got=$(set -e; report tuxedo-drivers 4.26.1 body)
+    rc=$?
+    set -e
+    got=${got//$'\n'/,}
+    if [ "$rc" != 0 ] && [ "$got" = comment:10 ]; then
+        printf 'ok    report failed comment -> %s, exit %s\n' "$got" "$rc"
+    else
+        printf 'FAIL  report failed comment -> %s, exit %s, expected comment:10 and non-zero\n' "$got" "$rc"
+        fail=1
+    fi
+    unset -f gh
     return $fail
 }
 
 [ "${1-}" != "--selftest" ] || { selftest; exit; }
+[ "${1-}" != "--report" ] || { report "${@:2}"; exit; }
 
 mine=$(version debian/changelog)
 up=$(curl -fsSL "$UPSTREAM" | version /dev/stdin)

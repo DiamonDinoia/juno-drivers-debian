@@ -82,15 +82,9 @@ jobs:
             exit 0
           fi
 
-          seen=$(gh issue list --state all --limit 1000 --json title --jq '.[].title')
-
           if [ "$NEWER" = yes ]; then
-            title="upstream juno-drivers $UP"
-            if grep -Fxq "$title" <<<"$seen"; then
-              echo "already reported, nothing to send"
-            else
-              gh issue create --title "$title" --assignee "${{ github.repository_owner }}" \
-                --body "Upstream is at \`$UP\`. This fork's \`debian/changelog\` says \`$MINE\`.
+            ./upstream-check.sh --report juno-drivers "$UP" \
+              "Upstream is at \`$UP\`. This fork's \`debian/changelog\` says \`$MINE\`.
 
           To take it (dch lives in devscripts):
 
@@ -101,16 +95,11 @@ jobs:
           Upstream commits: https://gitlab.com/junocomp/juno-drivers-debian/-/commits/main
 
           Opened by the \`upstream\` workflow, which reads upstream's changelog daily."
-            fi
           fi
 
           if [ "$GRUB_NEWER" = yes ]; then
-            title="upstream juno-grub $GRUB_UP"
-            if grep -Fxq "$title" <<<"$seen"; then
-              echo "already reported, nothing to send"
-            else
-              gh issue create --title "$title" --assignee "${{ github.repository_owner }}" \
-                --body "juno-grub upstream is at \`$GRUB_UP\`; the vendored \`juno-grub-cmdline\` was synced from \`$GRUB_MINE\`.
+            ./upstream-check.sh --report juno-grub "$GRUB_UP" \
+              "juno-grub upstream is at \`$GRUB_UP\`; the vendored \`juno-grub-cmdline\` was synced from \`$GRUB_MINE\`.
 
           To resync: diff \`juno-grub-cmdline\` against
           https://gitlab.com/junocomp/juno-grub/-/raw/main/juno-grub/juno-grub,
@@ -118,32 +107,22 @@ jobs:
           header comment.
 
           Opened by the \`upstream\` workflow, which reads upstream's changelog daily."
-            fi
           fi
 
           if [ "$KBD_NEWER" = yes ]; then
-            title="upstream clevo-keyboard $KBD_UP"
-            if grep -Fxq "$title" <<<"$seen"; then
-              echo "already reported, nothing to send"
-            else
-              gh issue create --title "$title" --assignee "${{ github.repository_owner }}" \
-                --body "deb.junocomputers.com's \`clevo-keyboard-dkms\` is now at \`$KBD_UP\`; this fork's baseline is \`$KBD_MINE\`.
+            ./upstream-check.sh --report clevo-keyboard "$KBD_UP" \
+              "deb.junocomputers.com's \`clevo-keyboard-dkms\` is now at \`$KBD_UP\`; this fork's baseline is \`$KBD_MINE\`.
 
           To take it: fetch the new deb from https://deb.junocomputers.com/,
           diff it against the payload the Makefile vendors under
           \`CLEVO_VERSION\`, and re-pin if it changed functionally.
 
           Opened by the \`upstream\` workflow, which reads deb.junocomputers.com's Packages index daily."
-            fi
           fi
 
           if [ "$TUX_NEWER" = yes ]; then
-            title="upstream tuxedo-drivers $TUX_UP"
-            if grep -Fxq "$title" <<<"$seen"; then
-              echo "already reported, nothing to send"
-            else
-              gh issue create --title "$title" --assignee "${{ github.repository_owner }}" \
-                --body "tuxedo-drivers upstream is at \`v$TUX_UP\`; this fork is pinned at \`$TUX_MINE\`.
+            ./upstream-check.sh --report tuxedo-drivers "$TUX_UP" \
+              "tuxedo-drivers upstream is at \`v$TUX_UP\`; this fork is pinned at \`$TUX_MINE\`.
 
           The fork rebases its patch set onto each new upstream tag.
           Re-verify FlexiCharger (make test + container test) before moving
@@ -152,22 +131,16 @@ jobs:
           Compare: https://github.com/tuxedocomputers/tuxedo-drivers/compare/v$TUX_MINE...v$TUX_UP
 
           Opened by the \`upstream\` workflow, which reads tuxedo-drivers' tags daily."
-            fi
           fi
 
           if [ "$FAN_NEWER" = yes ]; then
             fan_short=${FAN_UP_SHA:0:7}
-            title="upstream clevofan $fan_short"
-            if grep -Fxq "$title" <<<"$seen"; then
-              echo "already reported, nothing to send"
-            else
-              gh issue create --title "$title" --assignee "${{ github.repository_owner }}" \
-                --body "clevofan upstream's \`main\` moved to \`$FAN_UP_SHA\`; the vendored fork was last synced at \`$FAN_MINE_SHA\`.
+            ./upstream-check.sh --report clevofan "$fan_short" \
+              "clevofan upstream's \`main\` moved to \`$FAN_UP_SHA\`; the vendored fork was last synced at \`$FAN_MINE_SHA\`.
 
           Compare: https://github.com/simopil/clevofan/compare/$FAN_MINE_SHA...$FAN_UP_SHA
 
           Opened by the \`upstream\` workflow, which reads clevofan's default-branch HEAD daily."
-            fi
           fi
 
       # GitHub disables a scheduled workflow after 60 days of repository
