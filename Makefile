@@ -9,8 +9,8 @@ DESTDIR ?= debian/juno-drivers-diamon
 # tuxedo-keyboard checkout, archived at build time, never vendored here. The
 # sha is also named in the matching debian/changelog entry; keep them in sync.
 CLEVO_REPO ?= ../tuxedo-keyboard
-CLEVO_SHA := c62e351eb3a9942b0d6bc976859f109946b1027f
-CLEVO_VERSION := 4.25.2+diamon2
+CLEVO_SHA := 7bb9998cac8f9aadcd03d91b1100385d4c1fcc85
+CLEVO_VERSION := 4.26.1+diamon1
 
 install:
 	install -dm755 $(DESTDIR)/usr/share/junocomp
